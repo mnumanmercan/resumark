@@ -90,6 +90,28 @@ export const apiReadLimiter = rateLimit({
   store: makeStore('read'),
 })
 
+// Strict: account deletion. Deliberately NOT apiWriteLimiter (60/min) — this
+// endpoint verifies a password, so a loose budget turns it into a credential
+// oracle, and what it guards is irreversible. Shaped like passwordResetLimiter
+// and keyed per user: a legitimate delete needs one request, maybe two after a
+// typo. Keeping it off the shared 'write' bucket also means a burst of failed
+// delete attempts can't exhaust the user's ordinary CV-save budget.
+export const accountDeleteLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  keyGenerator: userOrIpKey,
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many account deletion attempts. Please try again in 1 hour.',
+    },
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: makeStore('acctdel'),
+})
+
 // Waitlist: anti-abuse
 export const waitlistLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour

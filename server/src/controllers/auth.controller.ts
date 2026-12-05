@@ -95,9 +95,12 @@ export const refreshHandler = asyncHandler(async (req: Request, res: Response) =
     throw new AppError(e.message, e.statusCode ?? 401, e.code)
   }
 
-  const { accessToken, newRefreshTokenRaw } = result
+  const { accessToken, newRefreshTokenRaw, rememberMe } = result
 
-  res.cookie(REFRESH_COOKIE_NAME, newRefreshTokenRaw, COOKIE_OPTIONS)
+  // Cookie TTL must match the rotated token's DB expiry, exactly as in
+  // loginHandler — otherwise a remembered 30-day session dies with the cookie
+  // at 7 days on the very first refresh.
+  res.cookie(REFRESH_COOKIE_NAME, newRefreshTokenRaw, buildCookieOptions(rememberMe))
   res.json({ success: true, accessToken })
 })
 

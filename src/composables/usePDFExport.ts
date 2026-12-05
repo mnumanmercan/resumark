@@ -1,27 +1,57 @@
 import { ref } from 'vue'
 import { useCVStore } from '@/stores/cvStore'
 import { PDF_SUCCESS_RESET_MS, PDF_ERROR_RESET_MS } from '@/constants/timing'
-import { A4_HEIGHT_PX } from '@/constants/layout'
+import { PDF_PAGE_HEIGHT_PX } from '@/constants/layout'
 
 export type PDFExportStatus = 'idle' | 'generating' | 'success' | 'error'
 
-// Clamping the element to exactly A4_HEIGHT_PX (1122 — see constants/layout.ts
-// for the derivation) ensures html2canvas produces a canvas of ≤ `pxPageHeight`
-// (=Math.floor(1588 × 297/210) = 2245) at scale:2, so html2pdf's
-// `Math.ceil(pxFullHeight / pxPageHeight)` resolves to 1 page instead of 2.
-// Previously 1123 forced a 1-pixel second page.
+// ─── Page geometry ───────────────────────────────────────────────────────────
+// html2pdf slices the rendered canvas into pages of `floor(canvasWidth ×
+// 297/210)` CANVAS px — so the split lands somewhere in 1122.0–1122.5 CSS px
+// depending on how html2canvas rounds the container width. Two consequences:
+//
+//  • The "will this be more than one page?" predicate compares an integer
+//    scrollHeight against PDF_PAGE_HEIGHT_PX (1122.52). For integers that is
+//    exactly "≥ 1123", which is unambiguously two pages under either rounding,
+//    while 1122 is unambiguously one. The old +1 tolerance in useCVOverflow
+//    shifted this to ≥ 1124 and left 1123 reporting "one page" in the UI while
+//    the PDF quietly grew a 1-pixel second page.
+//
+//  • Placing text on the right page needs the exact value, not a bracket, so
+//    the injector re-derives it from the real canvas (see pageHeightFromCanvas)
+//    instead of trusting the constant.
+//
+// The export NEVER clamps or clips. A CV that genuinely runs past one page is
+// exported in full across as many pages as it needs; the only thing we do
+// about it is nudge (see useCVOverflow), never truncate.
+
+const PX_TO_MM = 25.4 / 96
+const A4_RATIO = 297 / 210
 
 /**
- * Whether the rendered CV currently exceeds one A4 page. Callers use this to
- * warn/confirm BEFORE exporting, since the export clamps to page 1 and cuts
- * everything below. Must be read before capture — normalizeForCapture
- * temporarily forces the element to exactly one page tall.
+ * Whether the rendered CV currently spans more than one page — i.e. whether
+ * exporting it will produce a multi-page PDF. Callers use this to surface a
+ * soft nudge; it is never a reason to block or trim an export.
  */
 export function willOverflow(elementId: string): boolean {
   const element = document.getElementById(elementId)
   if (!element) return false
-  return element.scrollHeight > A4_HEIGHT_PX
+  return element.scrollHeight > PDF_PAGE_HEIGHT_PX
 }
+
+// ─── Page-break avoidance ────────────────────────────────────────────────────
+// Class hook carried by every repeated CV entry (an experience item, an
+// education row, a project, a bullet) in all three templates. html2pdf's
+// pagebreak plugin pads an element down to the next page when it would
+// otherwise be sliced through the middle.
+//
+// Deliberately NOT applied to whole <section> elements. The plugin only skips
+// an element when it is taller than a page (`nPages <= 1` in
+// plugin/pagebreaks.js), so a 0.8-page Work Experience block straddling the
+// boundary would be pushed down whole — stranding most of page 1 as white
+// space and often adding a third page. Breaking *between* entries is the
+// normal, expected typography for a CV; breaking *through* one is not.
+const PAGE_BREAK_AVOID_SELECTORS = ['.cv-avoid-break']
 
 // ─── Transform neutralization helpers ────────────────────────────────────────
 // html2canvas includes parent CSS transforms in its render context.
@@ -34,35 +64,27 @@ interface TransformSnapshot {
 }
 
 // ─── Element normalization for capture ───────────────────────────────────────
-// Before capture we strip the box-shadow (its vertical bleed causes html2canvas
-// to expand the canvas height beyond A4_HEIGHT_PX) and clamp the element to
-// exactly one A4 page tall (height + overflow:hidden). offsetHeight then
-// returns A4_HEIGHT_PX, which we pass as windowHeight so the captured canvas
-// maps to exactly one page. Everything is restored in the finally block — the
-// live preview is unaffected.
+// Strip the box-shadow only: its vertical bleed inflates the canvas html2canvas
+// produces, which used to be enough on its own to spill onto a second page.
+//
+// This used to ALSO clamp the element to exactly one A4 page (height +
+// overflow:hidden), which is why anything past page one was silently cut. That
+// clamp is gone. The element keeps its natural height, html2canvas captures all
+// of it, and html2pdf splits the result across as many pages as it takes.
+// Restored in the finally block — the live preview is never affected.
 
 interface ElementSnapshot {
   boxShadow: string
-  height: string
-  overflow: string
 }
 
 function normalizeForCapture(element: HTMLElement): ElementSnapshot {
-  const snapshot: ElementSnapshot = {
-    boxShadow: element.style.boxShadow,
-    height: element.style.height,
-    overflow: element.style.overflow,
-  }
+  const snapshot: ElementSnapshot = { boxShadow: element.style.boxShadow }
   element.style.boxShadow = 'none'
-  element.style.height = `${A4_HEIGHT_PX}px`
-  element.style.overflow = 'hidden'
   return snapshot
 }
 
 function restoreAfterCapture(element: HTMLElement, snapshot: ElementSnapshot): void {
   element.style.boxShadow = snapshot.boxShadow
-  element.style.height = snapshot.height
-  element.style.overflow = snapshot.overflow
 }
 
 function neutralizeAncestorTransforms(target: HTMLElement): TransformSnapshot[] {
@@ -98,15 +120,17 @@ function restoreAncestorTransforms(snapshots: TransformSnapshot[]): void {
 // correctly for reading order and are extracted by pdftotext / ATS, but not
 // drawn to the page so the JPEG remains the only visible layer.
 //
-// Coordinates: measured on the live DOM AFTER transform neutralization and
-// element normalization (1122 px clamp + overflow:hidden), which is exactly
-// what html2canvas saw. `x = rect.left - rootRect.left` gives position
-// relative to the top-left of `#cv-preview` in CSS pixels; multiplying by
-// 25.4/96 converts to mm (jsPDF's configured unit).
+// Coordinates are measured on html2pdf's CLONE of the CV, inside its capture
+// container, after the pagebreak plugin has run — NOT on the live preview.
+// That distinction is load-bearing for multi-page: the plugin pushes entries
+// onto the next page by inserting padding divs into the clone, so from the
+// second page onward the clone's geometry no longer matches the live DOM.
+// Measuring the live element would drift every text run on page 2+ downward
+// by the total height of the padding inserted above it.
 //
-// Pages: only emit text whose top falls within a page that toPdf already
-// created. After the 1122 fix a one-page CV has exactly one page; we never
-// call pdf.addPage() from here (that's what corrupted the previous attempt).
+// Pages: text is assigned to the page its y offset falls in, and anything
+// past the last page toPdf created is dropped. We never call pdf.addPage()
+// from here (that's what corrupted an earlier attempt at this).
 
 interface JsPdfLike {
   setPage(n: number): void
@@ -123,7 +147,12 @@ interface JsPdfLike {
   setTextColor(r: number, g: number, b: number): void
 }
 
-const PX_TO_MM = 25.4 / 96
+/** One text run, already resolved to capture-space CSS pixels. */
+interface AtsTextRun {
+  text: string
+  xPx: number
+  yPx: number
+}
 
 function collectVisibleTextNodes(root: Element): Text[] {
   const nodes: Text[] = []
@@ -159,28 +188,22 @@ function collectVisibleTextNodes(root: Element): Text[] {
   return nodes
 }
 
-function getPageCount(pdf: JsPdfLike): number {
-  if (typeof pdf.getNumberOfPages === 'function') return pdf.getNumberOfPages()
-  const internalGet = pdf.internal?.getNumberOfPages
-  if (typeof internalGet === 'function') return internalGet()
-  return 1
-}
+/**
+ * Read every text run out of html2pdf's capture container while it is still in
+ * the document, recording positions relative to the container's top-left —
+ * which is exactly the canvas origin html2canvas will use.
+ *
+ * Must be called after toContainer() (so the pagebreak padding is in place)
+ * and before toCanvas() (which removes the container from the DOM).
+ */
+function measureAtsTextRuns(container: HTMLElement): {
+  runs: AtsTextRun[]
+  capturedWidthPx: number
+} {
+  const runs: AtsTextRun[] = []
+  const rootRect = container.getBoundingClientRect()
 
-function injectAtsTextLayer(pdf: JsPdfLike, rootEl: HTMLElement): void {
-  const rootRect = rootEl.getBoundingClientRect()
-  const pageCount = getPageCount(pdf)
-  const maxYPx = pageCount * A4_HEIGHT_PX
-
-  // Use Helvetica (jsPDF built-in) at a neutral 10pt size. The actual glyphs
-  // never paint (renderingMode: 'invisible'), so exact visual font is
-  // irrelevant — only the character sequence and position matter for ATS.
-  pdf.setFont('helvetica')
-  pdf.setFontSize(10)
-  pdf.setTextColor(0, 0, 0)
-
-  const nodes = collectVisibleTextNodes(rootEl)
-
-  for (const node of nodes) {
+  for (const node of collectVisibleTextNodes(container)) {
     const raw = node.textContent
     if (!raw) continue
     const text = raw.replace(/\s+/g, ' ').trim()
@@ -200,24 +223,59 @@ function injectAtsTextLayer(pdf: JsPdfLike, rootEl: HTMLElement): void {
 
     const xPx = rect.left - rootRect.left
     const yPx = rect.top - rootRect.top
+    if (xPx < 0 || yPx < 0) continue
 
-    // Skip text outside the pages toPdf created. We never grow the PDF
-    // from here — that's the addPage() trap that broke the previous attempt.
-    if (yPx < 0 || yPx >= maxYPx) continue
-    if (xPx < 0) continue
+    runs.push({ text, xPx, yPx })
+  }
+  return { runs, capturedWidthPx: rootRect.width }
+}
 
-    const pageNum = Math.min(pageCount, Math.max(1, Math.floor(yPx / A4_HEIGHT_PX) + 1))
-    const yPxOnPage = yPx - (pageNum - 1) * A4_HEIGHT_PX
+/**
+ * Reproduce html2pdf's own page-split arithmetic against the canvas it
+ * actually produced, then convert back to CSS px. Exact by construction — no
+ * assumption about how html2canvas rounded the container width.
+ */
+function pageHeightFromCanvas(canvasWidth: number, capturedWidthPx: number): number {
+  if (!canvasWidth || !capturedWidthPx) return PDF_PAGE_HEIGHT_PX
+  const scale = canvasWidth / capturedWidthPx
+  if (!Number.isFinite(scale) || scale <= 0) return PDF_PAGE_HEIGHT_PX
+  return Math.floor(canvasWidth * A4_RATIO) / scale
+}
+
+function getPageCount(pdf: JsPdfLike): number {
+  if (typeof pdf.getNumberOfPages === 'function') return pdf.getNumberOfPages()
+  const internalGet = pdf.internal?.getNumberOfPages
+  if (typeof internalGet === 'function') return internalGet()
+  return 1
+}
+
+function injectAtsTextLayer(pdf: JsPdfLike, runs: AtsTextRun[], pageHeightPx: number): void {
+  const pageCount = getPageCount(pdf)
+  const maxYPx = pageCount * pageHeightPx
+
+  // Use Helvetica (jsPDF built-in) at a neutral 10pt size. The actual glyphs
+  // never paint (renderingMode: 'invisible'), so exact visual font is
+  // irrelevant — only the character sequence and position matter for ATS.
+  pdf.setFont('helvetica')
+  pdf.setFontSize(10)
+  pdf.setTextColor(0, 0, 0)
+
+  for (const { text, xPx, yPx } of runs) {
+    // Never grow the PDF from here — that's the addPage() trap.
+    if (yPx >= maxYPx) continue
+
+    const pageNum = Math.min(pageCount, Math.floor(yPx / pageHeightPx) + 1)
+    const yPxOnPage = yPx - (pageNum - 1) * pageHeightPx
 
     // Explicit setPage EVERY iteration — never rely on jsPDF's internal
     // current-page cursor, which may point to the last addImage'd page.
     pdf.setPage(pageNum)
 
-    const xMm = xPx * PX_TO_MM
-    const yMm = yPxOnPage * PX_TO_MM
-
     try {
-      pdf.text(text, xMm, yMm, { baseline: 'top', renderingMode: 'invisible' })
+      pdf.text(text, xPx * PX_TO_MM, yPxOnPage * PX_TO_MM, {
+        baseline: 'top',
+        renderingMode: 'invisible',
+      })
     } catch {
       // jsPDF's built-in fonts are WinAnsi-limited — a single unsupported
       // glyph shouldn't kill the whole export.
@@ -225,10 +283,32 @@ function injectAtsTextLayer(pdf: JsPdfLike, rootEl: HTMLElement): void {
   }
 }
 
+// ─── Worker chain shape ───────────────────────────────────────────────────────
+// html2pdf's Worker (node_modules/html2pdf.js/src/worker.js) is a
+// prototype-inheriting Promise: root state (`prop.pdf`, `prop.container`) is
+// shared across all descendants of one chain via __proto__, and `.then` /
+// `.get` wrap back into a Worker at runtime even though the shipped .d.ts
+// types them as bare Promises. Staying inside a single chain is what
+// guarantees toPdf has finished committing addImage before we start mutating
+// the jsPDF instance — breaking out with a bare `await worker.get('pdf')` and
+// calling `pdf.save()` directly was the exact cause of an earlier
+// blank-page-1 bug. We describe the runtime shape and cast once.
+interface WorkerChain {
+  get(key: string): WorkerChain
+  then(onFulfilled: (value: unknown) => unknown): WorkerChain
+  toPdf(): WorkerChain
+  save(filename?: string): Promise<void>
+}
+
 // ─── Export function ──────────────────────────────────────────────────────────
 export function usePDFExport() {
   const status = ref<PDFExportStatus>('idle')
   const errorMessage = ref<string>('')
+  /**
+   * True when the export just produced (or is producing) more than one page.
+   * Purely informational — the multi-page PDF is complete either way; callers
+   * use it to swap the success toast for the "this is two pages" nudge.
+   */
   const overflowWarning = ref(false)
   let resetTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -237,6 +317,7 @@ export function usePDFExport() {
     resetTimer = setTimeout(() => {
       status.value = 'idle'
       errorMessage.value = ''
+      overflowWarning.value = false
       resetTimer = null
     }, ms)
   }
@@ -260,6 +341,7 @@ export function usePDFExport() {
 
     status.value = 'generating'
     errorMessage.value = ''
+    overflowWarning.value = false
     // Cancel any pending reset timer from a previous export so it doesn't
     // overwrite the new status mid-export.
     if (resetTimer !== null) {
@@ -289,13 +371,14 @@ export function usePDFExport() {
     // Issue 1: neutralize parent transforms so html2canvas renders at 100%
     const transformSnapshots = neutralizeAncestorTransforms(element)
 
-    // Detect content overflow BEFORE clamping so we can warn the user.
-    overflowWarning.value = element.scrollHeight > A4_HEIGHT_PX
-
-    // Issue 6: strip box-shadow and clamp height to exactly one A4 page so
-    // html2canvas never captures more than A4_HEIGHT_PX and no blank second
-    // page appears (see A4_HEIGHT_PX comment above for the 1122 derivation).
+    // Strip the box-shadow (bleed inflates the canvas). No height clamp: the
+    // element keeps its natural height and every page of it gets exported.
     const elementSnapshot = normalizeForCapture(element)
+
+    // Measured after the shadow is stripped, so it reflects real content.
+    // Same predicate the UI nudges on — one definition of "multi-page".
+    const isMultiPage = willOverflow(elementId)
+    overflowWarning.value = isMultiPage
 
     try {
       const html2pdf = (await import('html2pdf.js')).default
@@ -319,35 +402,61 @@ export function usePDFExport() {
           windowHeight: element.offsetHeight,
         },
         jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const },
+        // Break avoidance is enabled ONLY for a genuinely multi-page export.
+        // On a one-page CV the plugin has nothing useful to do and a stray
+        // padding div — inserted for an entry whose bottom rounds onto the
+        // 1122 px boundary the plugin measures with — would manufacture the
+        // very second page this whole guard exists to prevent. With an empty
+        // `avoid` list and no CSS break-* properties anywhere in the
+        // templates, a single-page capture is byte-for-byte what it was.
+        pagebreak: {
+          mode: ['css', 'legacy'] as const,
+          avoid: isMultiPage ? PAGE_BREAK_AVOID_SELECTORS : [],
+        },
       }
 
-      // Chain: toContainer → toCanvas → toPdf → get(pdf) → inject invisible
-      // text layer → save.
-      //
-      // Why stay inside the Worker chain for the injection:
-      // html2pdf's Worker (node_modules/html2pdf.js/src/worker.js) is a
-      // prototype-inheriting Promise. Root state (`prop.pdf` etc.) is shared
-      // across all descendants of the same chain via __proto__. If we break
-      // out with a bare `await worker.get('pdf')` and then call
-      // `pdf.save()` directly, we skip the chain's save_main wrapper and lose
-      // the guarantee that toPdf finished committing addImage before we
-      // started mutating the jsPDF instance. That was the exact failure mode
-      // of the earlier fix (blank page 1, CV on page 2). Keeping everything
-      // in a single `.then(...).save()` sequence preserves the invariant.
-      //
-      // The .d.ts for `.then` / `.get` returns Promise<T>, but at runtime the
-      // library wraps back into a Worker (worker.js Worker.convert), so
-      // `.save()` is callable. We assert the type inline.
-      type WorkerChain = Promise<unknown> & { save: (filename?: string) => Promise<void> }
+      // Chain: toContainer → (measure clone) → toPdf → get(pdf) → inject
+      // invisible text layer → save. See the WorkerChain comment above for
+      // why every step stays inside one chain.
+      let atsRuns: AtsTextRun[] = []
+      let capturedWidthPx = 0
+      let pageHeightPx = PDF_PAGE_HEIGHT_PX
 
-      const chain = html2pdf()
-        .set(options)
-        .from(element)
+      const chain = html2pdf().set(options).from(element).toContainer() as unknown as WorkerChain
+
+      await chain
+        .get('container')
+        .then((container: unknown) => {
+          // Geometry has to be read here: the pagebreak plugin has finished
+          // padding the clone, and toCanvas is about to remove it from the
+          // document. A failure costs us the ATS layer, never the PDF.
+          try {
+            if (container instanceof HTMLElement) {
+              const measured = measureAtsTextRuns(container)
+              atsRuns = measured.runs
+              capturedWidthPx = measured.capturedWidthPx
+            }
+          } catch (measureErr) {
+            console.warn(
+              '[usePDFExport] Could not measure the ATS text layer; PDF will be saved without it.',
+              measureErr,
+            )
+            atsRuns = []
+          }
+        })
         .toPdf()
+        .get('canvas')
+        .then((canvas: unknown) => {
+          // Recover the true page height from the canvas html2pdf just sliced,
+          // rather than assuming how html2canvas rounded the capture width.
+          if (canvas instanceof HTMLCanvasElement) {
+            pageHeightPx = pageHeightFromCanvas(canvas.width, capturedWidthPx)
+          }
+        })
         .get('pdf')
         .then((pdf: unknown) => {
           try {
-            injectAtsTextLayer(pdf as JsPdfLike, element)
+            injectAtsTextLayer(pdf as JsPdfLike, atsRuns, pageHeightPx)
           } catch (injectErr) {
             // Never let text-layer failure block the visible PDF.
             console.warn(
@@ -355,9 +464,8 @@ export function usePDFExport() {
               injectErr,
             )
           }
-        }) as unknown as WorkerChain
-
-      await chain.save()
+        })
+        .save()
 
       status.value = 'success'
       scheduleReset(PDF_SUCCESS_RESET_MS)

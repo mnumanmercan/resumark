@@ -20,6 +20,7 @@
     <div
       v-for="(project, index) in cvData.projects"
       :key="project.id"
+      class="cv-avoid-break"
       :style="index > 0 ? 'margin-top: 10px;' : ''"
     >
       <div style="display: flex; align-items: center; gap: 6px">

@@ -28,6 +28,16 @@ export const VerifyEmailSchema = z.object({
   token: z.string().min(1),
 })
 
+// Account deletion is irreversible and cascades every CV, cover letter and
+// token the user owns, so it re-confirms the current password rather than
+// trusting the access token alone (which may be a forgotten open session on a
+// shared machine). Only `min(1)` — this checks an EXISTING password, so the
+// registration strength rules must not apply or a legacy short password would
+// be un-deletable.
+export const DeleteAccountSchema = z.object({
+  password: z.string().min(1).max(128),
+})
+
 export const MigrateLocalDataSchema = z.object({
   cvData: z.record(z.unknown()).optional(),
   coverLetterData: z.record(z.unknown()).optional(),

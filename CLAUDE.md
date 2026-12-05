@@ -95,6 +95,17 @@ Then run `npm run build:shared` so the server picks up the new schema. Zod's `z.
 - `authenticate` middleware is strict (401 if absent); `authenticateOptional` never blocks
 - On persistent 401s, `apiClient` dispatches `resumark:session-expired` — the router listener calls `userStore.clearLocalSession()` (not `logout()`) to avoid a second failing API call
 
+**Remember me survives rotation.** The `Token` row carries `rememberMe Boolean @default(false)`.
+`issueRefreshToken()` writes it, `refreshTokens()` reads it off the presented token and passes
+it to the replacement, and `refreshHandler` sets `buildCookieOptions(rememberMe)` — mirroring
+`loginHandler`. Access tokens expire every 15 min, so before this the *first* refresh reset both
+the DB expiry and the cookie maxAge to the 7-day default and silently collapsed a 30-day session.
+
+The flag is **stored, not inferred** from `expiresAt`: a stored intent survives a change to the
+TTL constants, and it gives a sliding 30-day window (each refresh renews the full term) rather
+than a hard 30-day cap from login. Pre-migration rows default to `false`, so an old session
+degrades to 7 days — never silently extends.
+
 ### CV schema versioning
 `CURRENT_VERSION = '1.5.0'` in `src/types/cv.types.ts`. `migrateCVData()` runs on every `loadFromStorage()`. Add a new `case` for each version bump; cases fall through to fill all migration steps.
 
@@ -108,6 +119,103 @@ Migration ladder:
 `SectionKey` lives in `packages/shared/src/types/cv.types.ts` and is re-exported from the frontend types file — when adding a new section, update the union there first or the frontend's `SECTION_LABELS: Record<SectionKey, string>` will fail to type-check.
 
 Migrations run **client-side only** — the server persists whatever the client sent. A frontend downgrade (deploying an older frontend after newer data exists) silently drops fields; gate any future schema removals with care.
+
+### Account deletion & Stripe
+
+`userService.deleteAccount(userId, password)` is **not** a bare `prisma.user.delete()`.
+The local `Subscription` row cascades away with the user, but the subscription living at
+Stripe does not — so the cancel runs **first**:
+
+0. **Re-confirm the password.** `DELETE /user/me` carries `{ password }`, validated by
+   `validate(DeleteAccountSchema)` from the shared package, and the service `bcrypt.compare`s
+   it before anything else happens — a mismatch is `401 INVALID_CREDENTIALS` with no Stripe
+   call and no delete. An access token alone is not authorisation for something irreversible;
+   a forgotten open tab would otherwise be enough.
+1. Look up the user's `Subscription`; if it has a `stripeSubscriptionId` and a billable
+   status (`ACTIVE`, `PAST_DUE`, `TRIALING`, `INCOMPLETE`), call
+   `stripeService.cancelSubscription(id)`.
+2. **Failure policy** — when `STRIPE_SECRET_KEY` is set and the cancel throws, the delete
+   is **aborted** with `502 SUBSCRIPTION_CANCEL_FAILED` so the user can retry rather than
+   being left with a live charge on a deleted account. When Stripe is unconfigured there
+   is no live billing to strand, so the failure is logged and the delete proceeds.
+3. Only then `prisma.user.delete()` (cascades everything else).
+
+The route uses `accountDeleteLimiter` (5/hour, keyed per user), **not** `apiWriteLimiter`:
+the endpoint verifies a password, so a 60/min budget would make it a credential oracle, and
+keeping it off the shared `write` bucket means failed delete attempts can't exhaust the
+user's ordinary CV-save budget. Client-side, `userStore.deleteAccount(password)` sends the
+body and calls `clearLocalSession()` on success — never `logout()`, since there is no account
+left for `/auth/logout` to authenticate against.
+
+`stripeService.cancelSubscription()` is wired for real Stripe but **no-ops with a structured
+warning until `STRIPE_SECRET_KEY` is set** (`'skipped_unconfigured'`); a `resource_missing`
+error from Stripe is `'already_gone'`, not a failure. The Stripe *customer* is deliberately
+kept — deleting it would destroy invoice/tax history, and a customer with no subscription is
+never charged.
+
+### Stripe webhook idempotency
+
+`handleWebhook()` runs **one interactive `prisma.$transaction` per event**, and the
+`StripeEvent` idempotency row is written *inside* it, immediately before the state change:
+
+```
+$transaction:
+  stripeEvent.findUnique  → already seen? throw DuplicateEventError (rolls back, returns silently)
+  stripeEvent.create      → P2002 (racing delivery) → same DuplicateEventError
+  applyWebhookEvent(tx, event)   ← all state writes go through `tx`
+```
+
+Recording the event outside the transaction is the bug this replaced: a handler that threw
+left the event marked processed, so Stripe's retry hit the duplicate guard and no-op'd —
+a paid `checkout.session.completed` could leave `plan` stuck on `FREE`.
+
+**Rule: every write in `applyWebhookEvent` must use the passed `Prisma.TransactionClient`,
+never the module-level `prisma`.** The unit tests booby-trap the root client so a bypass
+fails loudly. Keep handler bodies short — an interactive transaction holds a connection and
+defaults to a 5s timeout.
+
+### PDF export: multi-page, never truncated
+
+`usePDFExport` exports the CV in **full**, across as many pages as it takes. The old
+one-page clamp in `normalizeForCapture` (`height = A4_HEIGHT_PX` + `overflow: hidden`) is
+gone — it silently cut everything below page 1. What remains there is the box-shadow strip
+(its bleed inflates the canvas) plus ancestor-transform neutralization.
+
+Three constants, three jobs — do not swap them:
+
+| Constant | Value | Used for |
+|---|---|---|
+| `A4_HEIGHT_PX` | `1122` | Layout: preview `min-height`, the "Page 1 ends" rule |
+| `PDF_PAGE_HEIGHT_PX` | `1122.52` | The predicate: `willOverflow()` / `useCVOverflow` |
+| `pageHeightFromCanvas()` | derived | Placing ATS text on the right page |
+
+html2pdf splits at `floor(canvasWidth × 297/210)` **canvas** px. Measured: `canvasWidth`
+is 1588, so a page is 2245 canvas px and a one-page CV renders 1588×2244 — a one-pixel
+margin. That is why `A4_HEIGHT_PX` is 1122 and not 1123, and why the overflow predicate
+compares against `PDF_PAGE_HEIGHT_PX`: for an integer `scrollHeight` that is exactly
+"≥ 1123", which is unambiguously two pages. `useCVOverflow`'s old ±1 tolerance shifted it
+to ≥ 1124 and let 1123 report "one page" in the UI while the PDF grew a 1-pixel page 2.
+
+**Page breaks.** `pagebreak.avoid` targets `.cv-avoid-break`, carried by every repeated
+entry (experience/education/project/certification/language item and every bullet `li`) in
+all three templates. It is deliberately **not** on whole `<section>`s: the plugin only
+skips elements taller than a page, so a 0.8-page Work Experience block would be pushed
+down whole, stranding page 1. Break avoidance is enabled **only when the export is already
+multi-page** — on a one-page CV a stray padding div would manufacture the second page the
+whole design avoids.
+
+**ATS text layer.** Geometry is measured on html2pdf's *clone*, inside its capture
+container, after the pagebreak plugin has padded it — never on the live preview. The pads
+shift the clone, so measuring the live DOM would drift every text run on page 2+. The
+measurement happens in a `.get('container').then(…)` step between `toContainer()` and
+`toPdf()`, because `toCanvas` removes the container from the document. Everything stays
+inside one Worker chain (see the comment in the file for why breaking out corrupts page 1).
+
+**The nudge is soft.** Overflow never blocks or trims an export. `useCVOverflow` exposes
+`showNudge` (auto-clearing, and cleared outright when the user trims back to one page) and
+`usePDFExport` exposes `overflowWarning`, which swaps the success toast for a "downloaded
+as 2 pages, nothing was cut" note. The three former blocking `ConfirmModal`s in
+BuilderView / CVPreviewModal / PublicCVView are gone.
 
 ### Zod validation middleware
 `validate(schema)` replaces `req.body` with `result.data` (the Zod-parsed, stripped output). All API routes that accept a body use it.
@@ -159,6 +267,8 @@ Five named limiters in `server/src/middleware/rateLimiter.ts`:
 - `apiWriteLimiter` — 60 req / min (CV save, cover letter save)
 - `apiReadLimiter` — 120 req / min
 - `waitlistLimiter` — 3 req / hr
+- `accountDeleteLimiter` — 5 req / hr (account deletion; verifies a password *and* is
+  irreversible, so it gets `authLimiter`-grade strictness rather than the write budget)
 
 When `UPSTASH_REDIS_REST_URL` is configured, counters are shared via Redis; otherwise per-process MemoryStore.
 

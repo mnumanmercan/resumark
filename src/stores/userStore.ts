@@ -271,6 +271,25 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
+  /**
+   * Permanently delete the account and every CV, cover letter and session it
+   * owns. Irreversible.
+   *
+   * The server re-confirms `password` before touching anything, so a wrong one
+   * comes back as 401 INVALID_CREDENTIALS with nothing deleted — callers should
+   * surface that inline on the password field rather than as a generic failure.
+   * `DELETE /user/me` is rate limited to 5/hour; a 429 arrives as
+   * `ApiError.code === 'RATE_LIMITED'`.
+   *
+   * On success the server has already cleared the refresh cookie, so we tear
+   * the local session down directly instead of calling `logout()` — there is no
+   * account left for `/auth/logout` to authenticate against.
+   */
+  async function deleteAccount(password: string): Promise<void> {
+    await apiClient.delete('/user/me', { password })
+    clearLocalSession()
+  }
+
   // ── Upgrade modal ─────────────────────────────────────────────────────────
 
   function openUpgradeModal(featureName: string): void {
@@ -298,6 +317,7 @@ export const useUserStore = defineStore('user', () => {
     register,
     loginWithCredentials,
     logout,
+    deleteAccount,
     clearLocalSession,
     restoreSession,
     ensureSessionRestored,

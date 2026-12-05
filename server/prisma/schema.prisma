@@ -101,13 +101,18 @@ model Subscription {
 // tokenHash = SHA-256(rawToken) — raw value lives only in the HttpOnly cookie.
 
 model Token {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String    @db.Uuid
-  tokenHash String    @unique
-  type      TokenType
-  expiresAt DateTime
-  createdAt DateTime  @default(now())
-  revokedAt DateTime? // soft-delete; null = active
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  type       TokenType
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  revokedAt  DateTime? // soft-delete; null = active
+  // Carries the login-time "remember me" choice across token rotation. Access
+  // tokens expire every 15 min, so without this the first refresh re-issued a
+  // default 7-day token and silently collapsed a 30-day session. Only
+  // meaningful for type = REFRESH.
+  rememberMe Boolean   @default(false)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

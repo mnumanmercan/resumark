@@ -63,8 +63,12 @@ async function issueRefreshToken(
   const ttlMs = remember ? REFRESH_TOKEN_REMEMBER_TTL_MS : REFRESH_TOKEN_TTL_MS
   const expiresAt = new Date(Date.now() + ttlMs)
 
+  // `rememberMe` is stored alongside the expiry, not inferred from it. Rotation
+  // reads it back to decide the next token's lifetime, so the user's login-time
+  // choice survives every refresh instead of being re-derived from a TTL
+  // constant that may change later. See refreshTokens().
   await tx.token.create({
-    data: { userId, tokenHash, type: 'REFRESH', expiresAt },
+    data: { userId, tokenHash, type: 'REFRESH', expiresAt, rememberMe: remember },
   })
 
   return raw
@@ -180,6 +184,13 @@ export async function refreshTokens(rawToken: string) {
 
   const { user } = tokenRecord
 
+  // Carry the login-time "remember me" choice into the replacement token.
+  // Access tokens live 15 minutes, so the FIRST refresh used to collapse a
+  // 30-day session back to the 7-day default — both the DB expiry and, via the
+  // controller, the cookie maxAge. Rows written before this column existed
+  // default to false, i.e. the old (shorter) behaviour, never a longer one.
+  const rememberMe = tokenRecord.rememberMe
+
   const { accessToken, newRefreshTokenRaw } = await prisma.$transaction(async (tx) => {
     // Rotate: revoke old token
     await tx.token.update({
@@ -187,12 +198,14 @@ export async function refreshTokens(rawToken: string) {
       data: { revokedAt: new Date() },
     })
 
-    const newRefreshTokenRaw = await issueRefreshToken(user.id, tx)
+    const newRefreshTokenRaw = await issueRefreshToken(user.id, tx, rememberMe)
     const accessToken = signAccessToken({ sub: user.id, email: user.email, plan: user.plan })
     return { accessToken, newRefreshTokenRaw }
   })
 
-  return { user, accessToken, newRefreshTokenRaw }
+  // The caller needs `rememberMe` to set a cookie maxAge that matches the new
+  // token's expiry — a 30-day row behind a 7-day cookie is still a 7-day session.
+  return { user, accessToken, newRefreshTokenRaw, rememberMe }
 }
 
 // ─── Logout ───────────────────────────────────────────────────────────────────

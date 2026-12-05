@@ -20,6 +20,7 @@
     <div
       v-for="(exp, index) in cvData.experience"
       :key="exp.id"
+      class="cv-avoid-break"
       :style="index > 0 ? 'margin-top: 10px;' : ''"
     >
       <div style="display: flex; justify-content: space-between; align-items: flex-start">
@@ -47,6 +48,7 @@
         <li
           v-for="(bullet, bIdx) in exp.bullets.filter((b) => b.trim())"
           :key="bIdx"
+          class="cv-avoid-break"
           style="font-size: 10.5px; color: #374151; line-height: 1.55; margin-bottom: 1px"
         >
           {{ bullet }}

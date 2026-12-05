@@ -2,8 +2,8 @@
   import { nextTick, onUnmounted, ref, watch } from 'vue'
   import CVPreview from '@/components/preview/CVPreview.vue'
   import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
-  import ConfirmModal from '@/components/ui/ConfirmModal.vue'
-  import { usePDFExport, willOverflow } from '@/composables/usePDFExport'
+  import ToastNotification from '@/components/ui/ToastNotification.vue'
+  import { usePDFExport } from '@/composables/usePDFExport'
   import { useI18n } from '@/composables/useI18n'
   import { A4_WIDTH_PX, A4_HEIGHT_PX } from '@/constants/layout'
 
@@ -15,7 +15,7 @@
   const emit = defineEmits<{ close: [] }>()
 
   const { t } = useI18n()
-  const { status: pdfStatus, exportPDF } = usePDFExport()
+  const { status: pdfStatus, overflowWarning: pdfOverflow, exportPDF } = usePDFExport()
 
   // ── Fit the whole A4 document inside the viewport ───────────────────────────
   // The CV is a rigid 794×1122 (A4 at 96dpi). We scale it down so the ENTIRE
@@ -57,19 +57,10 @@
     },
   )
 
-  // The export clamps to page 1 — confirm before cutting an overflowing CV.
-  const showOverflowConfirm = ref(false)
-
+  // A CV longer than one page exports in full across every page it needs, so
+  // the download never blocks. `pdfOverflow` only swaps the success toast for
+  // a note that the file came out as two pages.
   async function handleDownload(): Promise<void> {
-    if (willOverflow('cv-preview')) {
-      showOverflowConfirm.value = true
-      return
-    }
-    await exportPDF('cv-preview')
-  }
-
-  async function confirmOverflowDownload(): Promise<void> {
-    showOverflowConfirm.value = false
     await exportPDF('cv-preview')
   }
 
@@ -178,13 +169,15 @@
       </div>
     </Transition>
 
-    <ConfirmModal
-      :visible="showOverflowConfirm"
-      :title="t('builder.overflow.confirmTitle')"
-      :message="t('builder.overflow.confirmMessage')"
-      :confirm-label="t('builder.overflow.confirmLabel')"
-      @confirm="confirmOverflowDownload"
-      @cancel="showOverflowConfirm = false"
+    <ToastNotification
+      :visible="pdfStatus === 'success' && !pdfOverflow"
+      :message="t('builder.toast.pdfSuccess')"
+      type="success"
+    />
+    <ToastNotification
+      :visible="pdfStatus === 'success' && pdfOverflow"
+      :message="t('builder.overflow.exportNudge')"
+      type="info"
     />
   </Teleport>
 </template>

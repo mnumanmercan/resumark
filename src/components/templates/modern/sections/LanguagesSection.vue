@@ -18,7 +18,12 @@
   >
     <h2 class="cv-section-heading">Languages</h2>
     <div style="display: flex; flex-wrap: wrap; gap: 8px 18px">
-      <div v-for="lang in cvData.languages" :key="lang.id" style="font-size: 10px">
+      <div
+        v-for="lang in cvData.languages"
+        :key="lang.id"
+        class="cv-avoid-break"
+        style="font-size: 10px"
+      >
         <span style="font-weight: 700; color: #374151">{{ lang.name }}</span>
         <span v-if="lang.proficiency" style="color: #b8532a; margin-left: 6px; font-size: 9.5px"
           >· {{ lang.proficiency }}</span

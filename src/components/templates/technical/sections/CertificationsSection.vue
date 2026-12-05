@@ -20,6 +20,7 @@
     <div
       v-for="(cert, index) in cvData.certifications"
       :key="cert.id"
+      class="cv-avoid-break"
       :style="index > 0 ? 'margin-top: 5px;' : ''"
       style="
         display: flex;

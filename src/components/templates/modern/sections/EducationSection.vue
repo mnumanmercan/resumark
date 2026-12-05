@@ -20,6 +20,7 @@
     <div
       v-for="(edu, index) in cvData.education"
       :key="edu.id"
+      class="cv-avoid-break"
       :style="index > 0 ? 'margin-top: 10px;' : ''"
     >
       <div style="display: flex; justify-content: space-between; align-items: flex-start">

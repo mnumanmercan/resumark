@@ -24,7 +24,11 @@ export const updateMe = asyncHandler(async (req: Request, res: Response) => {
 })
 
 export const deleteMe = asyncHandler(async (req: Request, res: Response) => {
-  await userService.deleteAccount(req.user!.sub)
+  // `validate(DeleteAccountSchema)` on the route has already replaced req.body
+  // with the parsed output, so `password` is a present, trimmed-length string.
+  const { password } = req.body as { password: string }
+
+  await userService.deleteAccount(req.user!.sub, password)
   res.clearCookie('refreshToken', { path: '/api/v1/auth' })
   res.status(204).send()
 })

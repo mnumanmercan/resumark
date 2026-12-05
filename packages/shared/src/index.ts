@@ -28,6 +28,7 @@ export {
   ForgotPasswordSchema,
   ResetPasswordSchema,
   VerifyEmailSchema,
+  DeleteAccountSchema,
   MigrateLocalDataSchema,
 } from './schemas/auth.schema.js'
 

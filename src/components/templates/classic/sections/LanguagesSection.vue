@@ -20,6 +20,7 @@
     <div
       v-for="(lang, index) in cvData.languages"
       :key="lang.id"
+      class="cv-avoid-break"
       :style="index > 0 ? 'margin-top: 3px;' : ''"
       style="font-size: 10.5px"
     >

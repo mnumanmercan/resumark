@@ -170,9 +170,8 @@ export interface Translations {
     overflow: {
       badge: string
       pageEnd: string
-      confirmTitle: string
-      confirmMessage: string
-      confirmLabel: string
+      nudge: string
+      exportNudge: string
     }
     saveError: {
       tooLarge: string
@@ -279,6 +278,18 @@ export interface Translations {
   }
 
   auth: {
+    deleteAccount: {
+      title: string
+      warning: string
+      passwordLabel: string
+      passwordPlaceholder: string
+      confirm: string
+      deleting: string
+      wrongPassword: string
+      rateLimited: string
+      subscriptionFailed: string
+      failed: string
+    }
     login: {
       eyebrow: string
       heading: SplitHeading

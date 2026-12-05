@@ -165,12 +165,11 @@ const tr: Translations = {
       pdfError: 'PDF hazırlanamadı. Tekrar dene.',
     },
     overflow: {
-      badge: 'Bir sayfaya sığmıyor',
+      badge: '2. sayfaya taşıyor',
       pageEnd: '1. sayfanın sonu',
-      confirmTitle: "CV'n bir sayfaya sığmıyor",
-      confirmMessage:
-        "PDF'e yalnızca 1. sayfa aktarılır. Kesikli çizginin altında kalanlar dosyada yer almaz.",
-      confirmLabel: '1. sayfayı indir',
+      nudge:
+        "CV'n 2. sayfaya taşıyor. İşe alım uzmanları çoğunlukla tek sayfa tercih eder — biraz kısaltabilir ya da iki sayfa olarak devam edebilirsin.",
+      exportNudge: '2 sayfa olarak indirildi — hiçbir içerik kesilmedi.',
     },
     saveError: {
       tooLarge: 'Kaydedilmedi — CV eşitlenemeyecek kadar büyük',
@@ -316,6 +315,20 @@ const tr: Translations = {
   },
 
   auth: {
+    deleteAccount: {
+      title: 'Hesabını sil',
+      warning:
+        'Hesabın, içindeki tüm CV ve ön yazılar ve varsa aktif aboneliğin kalıcı olarak silinir. Bu işlem geri alınamaz.',
+      passwordLabel: 'Onaylamak için şifreni gir',
+      passwordPlaceholder: 'Mevcut şifren',
+      confirm: 'Hesabımı sil',
+      deleting: 'Siliniyor…',
+      wrongPassword: 'Şifre doğru değil.',
+      rateLimited: 'Çok fazla deneme yaptın. Bir saat sonra tekrar dene.',
+      subscriptionFailed:
+        'Aboneliğin iptal edilemediği için hesabın silinmedi. Birkaç dakika sonra tekrar dener misin?',
+      failed: 'Hesabın silinemedi. Lütfen tekrar dene.',
+    },
     login: {
       eyebrow: 'CV Oluşturucu',
       heading: { prefix: 'Tekrar ', accent: 'giriş', suffix: ' yap.' },

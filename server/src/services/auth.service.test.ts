@@ -32,6 +32,7 @@ interface TokenRow {
   type: 'REFRESH' | 'EMAIL_VERIFY' | 'PASSWORD_RESET'
   expiresAt: Date
   revokedAt: Date | null
+  rememberMe: boolean
   user?: { id: string; email: string; name: string; plan: string; passwordHash: string }
 }
 
@@ -95,9 +96,14 @@ const prismaMock = {
       async ({
         data,
       }: {
-        data: Omit<TokenRow, 'id' | 'revokedAt'> & { revokedAt?: Date | null }
+        data: Omit<TokenRow, 'id' | 'revokedAt' | 'rememberMe'> & {
+          revokedAt?: Date | null
+          rememberMe?: boolean
+        }
       }) => {
-        const row: TokenRow = { id: genId(), revokedAt: null, ...data }
+        // `rememberMe` mirrors the column's DB default so a row written
+        // without it behaves exactly like a pre-migration row.
+        const row: TokenRow = { id: genId(), revokedAt: null, rememberMe: false, ...data }
         db.tokens.push(row)
         return row
       },
@@ -226,6 +232,70 @@ describe('auth.service', () => {
         statusCode: 401,
         code: 'INVALID_REFRESH_TOKEN',
       })
+    })
+  })
+
+  describe('remember-me survives rotation', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const ttlDays = (raw: string) => {
+      const row = db.tokens.find((t) => t.revokedAt === null)!
+      expect(raw).toBeTruthy()
+      return (row.expiresAt.getTime() - Date.now()) / DAY_MS
+    }
+
+    it('re-issues a ~30-day token when the presented token was a remembered one', async () => {
+      await authService.register('Frank', 'frank@example.com', 'remember-me-pw')
+      db.tokens.length = 0 // drop the register-issued (never-remembered) token
+
+      const login = await authService.login('frank@example.com', 'remember-me-pw', true)
+      expect(ttlDays(login.refreshTokenRaw)).toBeGreaterThan(29)
+
+      // Access tokens expire every 15 min, so this rotation happens constantly.
+      const rotated = await authService.refreshTokens(login.refreshTokenRaw)
+
+      expect(rotated.rememberMe).toBe(true)
+      // The regression: this used to come back as 7.
+      expect(ttlDays(rotated.newRefreshTokenRaw)).toBeGreaterThan(29)
+    })
+
+    it('keeps the 30-day window across several consecutive refreshes', async () => {
+      await authService.register('Grace', 'grace@example.com', 'remember-me-pw')
+      db.tokens.length = 0
+
+      let raw = (await authService.login('grace@example.com', 'remember-me-pw', true))
+        .refreshTokenRaw
+      for (let i = 0; i < 3; i++) {
+        const rotated = await authService.refreshTokens(raw)
+        raw = rotated.newRefreshTokenRaw
+        expect(rotated.rememberMe).toBe(true)
+        expect(ttlDays(raw)).toBeGreaterThan(29)
+      }
+    })
+
+    it('still re-issues a ~7-day token on the non-remembered path', async () => {
+      await authService.register('Heidi', 'heidi@example.com', 'remember-me-pw')
+      db.tokens.length = 0
+
+      const login = await authService.login('heidi@example.com', 'remember-me-pw', false)
+      expect(ttlDays(login.refreshTokenRaw)).toBeLessThan(8)
+
+      const rotated = await authService.refreshTokens(login.refreshTokenRaw)
+
+      expect(rotated.rememberMe).toBe(false)
+      const days = ttlDays(rotated.newRefreshTokenRaw)
+      expect(days).toBeGreaterThan(6)
+      expect(days).toBeLessThan(8)
+    })
+
+    it('treats a pre-migration token row (no rememberMe) as not remembered', async () => {
+      const reg = await authService.register('Ivan', 'ivan@example.com', 'remember-me-pw')
+      // Simulate a row written before the column existed: the DB default is
+      // false, so such a session must degrade to 7 days — never silently
+      // extend to 30.
+      const rotated = await authService.refreshTokens(reg.refreshTokenRaw)
+
+      expect(rotated.rememberMe).toBe(false)
+      expect(ttlDays(rotated.newRefreshTokenRaw)).toBeLessThan(8)
     })
   })
 

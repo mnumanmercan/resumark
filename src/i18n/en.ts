@@ -164,12 +164,11 @@ const en: Translations = {
       pdfError: 'PDF generation failed. Please try again.',
     },
     overflow: {
-      badge: 'Exceeds one page',
+      badge: 'Flows onto page 2',
       pageEnd: 'Page 1 ends',
-      confirmTitle: 'Your CV exceeds one page',
-      confirmMessage:
-        'Only page 1 will be exported. Content below the dashed line will be cut off in the PDF.',
-      confirmLabel: 'Download page 1',
+      nudge:
+        'Your CV is flowing onto a 2nd page. Recruiters usually prefer one page — trim it, or continue with two.',
+      exportNudge: 'Downloaded as 2 pages — nothing was cut off.',
     },
     saveError: {
       tooLarge: 'Not saved — CV is too large to sync',
@@ -316,6 +315,21 @@ const en: Translations = {
   },
 
   auth: {
+    deleteAccount: {
+      title: 'Delete your account',
+      // Names what actually goes, so nobody discovers the scope afterwards.
+      warning:
+        'This permanently deletes your account, every CV and cover letter in it, and any active subscription. It cannot be undone.',
+      passwordLabel: 'Enter your password to confirm',
+      passwordPlaceholder: 'Current password',
+      confirm: 'Delete my account',
+      deleting: 'Deleting…',
+      wrongPassword: 'That password is not correct.',
+      rateLimited: 'Too many attempts. Please try again in an hour.',
+      subscriptionFailed:
+        'We could not cancel your subscription, so your account was not deleted. Please try again in a few minutes.',
+      failed: 'We could not delete your account. Please try again.',
+    },
     login: {
       eyebrow: 'A Résumé Builder',
       heading: { prefix: 'Sign back ', accent: 'in', suffix: '.' },

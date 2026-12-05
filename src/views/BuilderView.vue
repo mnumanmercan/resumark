@@ -3,7 +3,7 @@
   import { storeToRefs } from 'pinia'
   import { useCVStore } from '@/stores/cvStore'
   import { useAutoSave } from '@/composables/useAutoSave'
-  import { usePDFExport, willOverflow } from '@/composables/usePDFExport'
+  import { usePDFExport } from '@/composables/usePDFExport'
   import { usePreviewZoom } from '@/composables/usePreviewZoom'
   import { useCVOverflow } from '@/composables/useCVOverflow'
   import { A4_HEIGHT_PX, A4_WIDTH_PX } from '@/constants/layout'
@@ -70,8 +70,13 @@
     isCertificationsComplete,
     isLanguagesComplete,
   } = storeToRefs(cvStore)
-  const { status: pdfStatus, errorMessage: pdfError, exportPDF } = usePDFExport()
-  const { isOverflowing, contentHeight } = useCVOverflow('cv-preview')
+  const {
+    status: pdfStatus,
+    errorMessage: pdfError,
+    overflowWarning: pdfOverflow,
+    exportPDF,
+  } = usePDFExport()
+  const { isOverflowing, contentHeight, showNudge: showOverflowNudge } = useCVOverflow('cv-preview')
   const { previewScale, previewScrollEl, ZOOM_MIN, ZOOM_MAX, zoomIn, zoomOut, fitToPanel } =
     usePreviewZoom()
   // previewScrollEl is bound in the template via `ref="previewScrollEl"` but
@@ -201,20 +206,11 @@
     { deep: false },
   )
 
-  // PDF download — when the CV runs past one page, the export cuts everything
-  // below the page-1 boundary, so ask for explicit confirmation first.
-  const showOverflowConfirm = ref(false)
-
+  // PDF download — a CV that runs past one page exports in FULL across as many
+  // pages as it needs. Nothing is ever cut, so nothing is ever blocked: the
+  // multi-page case is surfaced afterwards by `pdfOverflow` swapping the
+  // success toast for the "this came out as 2 pages" note.
   async function handleDownload(): Promise<void> {
-    if (willOverflow('cv-preview')) {
-      showOverflowConfirm.value = true
-      return
-    }
-    await exportPDF('cv-preview')
-  }
-
-  async function confirmOverflowDownload(): Promise<void> {
-    showOverflowConfirm.value = false
     await exportPDF('cv-preview')
   }
 
@@ -802,9 +798,20 @@
 
     <!-- Toast notifications -->
     <ToastNotification
-      :visible="pdfStatus === 'success'"
+      :visible="pdfStatus === 'success' && !pdfOverflow"
       :message="t('builder.toast.pdfSuccess')"
       type="success"
+    />
+    <ToastNotification
+      :visible="pdfStatus === 'success' && pdfOverflow"
+      :message="t('builder.overflow.exportNudge')"
+      type="info"
+    />
+    <!-- Soft, non-blocking nudge the moment the CV spills onto a 2nd page -->
+    <ToastNotification
+      :visible="showOverflowNudge && pdfStatus !== 'success'"
+      :message="t('builder.overflow.nudge')"
+      type="info"
     />
     <ToastNotification
       :visible="pdfStatus === 'error'"
@@ -819,16 +826,6 @@
 
     <!-- Upgrade modal -->
     <UpgradePrompt />
-
-    <!-- Overflow export confirmation — export cuts everything below page 1 -->
-    <ConfirmModal
-      :visible="showOverflowConfirm"
-      :title="t('builder.overflow.confirmTitle')"
-      :message="t('builder.overflow.confirmMessage')"
-      :confirm-label="t('builder.overflow.confirmLabel')"
-      @confirm="confirmOverflowDownload"
-      @cancel="showOverflowConfirm = false"
-    />
 
     <!-- Clear data confirmation -->
     <ConfirmModal
