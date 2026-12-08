@@ -40,7 +40,7 @@
     <!-- ── Personal Info ─────────────────────────────────────────── -->
     <header
       :class="['cv-header', isPulsed('personal') ? 'section-pulse' : '']"
-      style="margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0"
+      style="margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid #e2e8f0"
     >
       <h1
         :style="{
