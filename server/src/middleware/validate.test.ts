@@ -68,3 +68,22 @@ describe('CreateCVSchema size caps come from CV_LIMITS', () => {
     expect(overCap.success).toBe(false)
   })
 })
+
+describe('CreateCVSchema keeps personal.headerAlign', () => {
+  // z.object() strips unknown keys, so a field missing from the schema is
+  // silently dropped on save — this pins that headerAlign survives the parse.
+  function withHeaderAlign(headerAlign: unknown) {
+    const content = draftContent('ok')
+    return { content: { ...content, personal: { ...content.personal, headerAlign } } }
+  }
+
+  it('preserves a valid alignment through validation', () => {
+    const result = CreateCVSchema.safeParse(withHeaderAlign('center'))
+    expect(result.success).toBe(true)
+    expect(result.data?.content.personal.headerAlign).toBe('center')
+  })
+
+  it('rejects an unknown alignment', () => {
+    expect(CreateCVSchema.safeParse(withHeaderAlign('right')).success).toBe(false)
+  })
+})

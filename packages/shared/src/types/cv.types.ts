@@ -5,6 +5,8 @@ export interface PersonalInfo {
   fullName: string
   jobTitle: string
   jobTitleColor?: 'accent' | 'dark'
+  /** Header block alignment; absent means 'left'. */
+  headerAlign?: 'left' | 'center'
   email: string
   phone: string
   location: string

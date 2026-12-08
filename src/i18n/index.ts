@@ -410,6 +410,9 @@ export interface Translations {
     titleColor: string
     titleColorSienna: string
     titleColorDark: string
+    headerAlign: string
+    headerAlignLeft: string
+    headerAlignCenter: string
     email: string
     phone: string
     location: string
