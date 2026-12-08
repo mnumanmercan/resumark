@@ -16,7 +16,7 @@ export const CV_LIMITS = {
   },
   summary: {
     max: 2000, // schema cap (abuse prevention)
-    editorMax: 500, // stricter editorial cap enforced by SummaryForm's textarea
+    editorMax: 750, // stricter editorial cap enforced by SummaryForm's textarea
   },
   experience: {
     company: 200,

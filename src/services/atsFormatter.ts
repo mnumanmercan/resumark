@@ -1,4 +1,5 @@
-// ATS compliance utilities — no external deps, pure functions
+// ATS compliance utilities — pure functions
+import { CV_LIMITS } from '@resumark/shared'
 
 export interface ATSWarning {
   field: string
@@ -62,10 +63,10 @@ export function analyzeSummary(summary: string): ATSWarning[] {
   // No too-short warning here: the builder's analyze-button hint already
   // shows a live countdown to the 50-char minimum.
 
-  if (len > 500) {
+  if (len > CV_LIMITS.summary.editorMax) {
     warnings.push({
       field: 'summary',
-      message: `Summary is too long (${len} chars). Keep under 500 characters for ATS compatibility.`,
+      message: `Summary is too long (${len} chars). Keep under ${CV_LIMITS.summary.editorMax} characters for ATS compatibility.`,
       severity: 'warning',
     })
   }

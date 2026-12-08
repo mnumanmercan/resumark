@@ -5,6 +5,7 @@ import {
   COVER_LETTER_PARTS,
   COVER_LETTER_FEEDBACK_REASONS,
 } from '../constants/aiFeedback.js'
+import { CV_LIMITS } from '../constants/limits.js'
 
 // A single prior role from the candidate's CV, sent only to ground the rewrite
 // in real facts (prevents generic, fabricated output).
@@ -14,13 +15,14 @@ const ContextExperienceSchema = z.object({
 })
 
 // Request: what the client sends to /ai/analyze-summary.
-// `summary` bounds match the system prompt's 50–500 character contract. The
-// optional context fields let the model tailor the rewrite to the real target
-// role and ground it in the candidate's actual experience/skills. Caps bound
-// prompt size and abuse — the server is the contract owner. The client
-// truncates to these limits before sending, so a long field never 400s.
+// `summary` bounds match the system prompt's 50–750 character contract, and the
+// max is the SummaryForm editor cap. The optional context fields let the model
+// tailor the rewrite to the real target role and ground it in the candidate's
+// actual experience/skills. Caps bound prompt size and abuse — the server is
+// the contract owner. The client truncates to these limits before sending, so
+// a long field never 400s.
 export const AnalyzeSummarySchema = z.object({
-  summary: z.string().trim().min(50).max(500),
+  summary: z.string().trim().min(50).max(CV_LIMITS.summary.editorMax),
   locale: z.enum(['en', 'tr']).default('en'),
   jobTitle: z.string().trim().max(150).optional(),
   skills: z.array(z.string().trim().max(60)).max(20).optional(),
