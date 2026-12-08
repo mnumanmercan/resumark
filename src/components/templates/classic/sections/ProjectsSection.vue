@@ -52,48 +52,27 @@
             stroke-linecap="round"
             stroke-linejoin="round"
           >
-            <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
-            <polyline points="15 3 21 3 21 9" />
-            <line x1="10" y1="14" x2="21" y2="3" />
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
           </svg>
         </a>
       </div>
       <p style="font-size: 10.5px; color: #374151; margin: 3px 0 2px 0; line-height: 1.55">
         {{ project.description }}
       </p>
-      <div
+      <p
         v-if="project.techStack.length"
-        style="display: flex; align-items: flex-start; gap: 5px; margin-top: 3px"
+        style="
+          font-size: 9.5px;
+          font-style: italic;
+          color: #6b7280;
+          letter-spacing: 0.01em;
+          margin: 3px 0 0 0;
+          line-height: 1.5;
+        "
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="11"
-          height="11"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#b8532a"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          style="flex-shrink: 0; margin-top: 1.5px"
-        >
-          <polygon points="12 2 2 7 12 12 22 7 12 2" />
-          <polyline points="2 17 12 22 22 17" />
-          <polyline points="2 12 12 17 22 12" />
-        </svg>
-        <p
-          style="
-            font-size: 9.5px;
-            font-style: italic;
-            color: #6b7280;
-            letter-spacing: 0.01em;
-            margin: 0;
-            line-height: 1.5;
-          "
-        >
-          {{ project.techStack.join(' · ') }}
-        </p>
-      </div>
+        {{ project.techStack.join(' · ') }}
+      </p>
     </div>
   </section>
 </template>

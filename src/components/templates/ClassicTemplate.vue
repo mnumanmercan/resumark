@@ -33,6 +33,11 @@
   )
 
   const socialLinks = computed(() => buildSocialLinks(props.cvData.personal, 'url'))
+
+  // Header alignment (personal.headerAlign). Absent → left, the original layout.
+  // The contact row is a flex container, so it needs justify-content rather
+  // than text-align to follow the name and title.
+  const isHeaderCentered = computed(() => props.cvData.personal.headerAlign === 'center')
 </script>
 
 <template>
@@ -41,7 +46,8 @@
     <!-- ── Personal Info ─────────────────────────────────────────── -->
     <header
       :class="['cv-header', isPulsed('personal') ? 'section-pulse' : '']"
-      style="margin-bottom: 14px; padding-bottom: 10px; border-bottom: 0 solid #e5e7eb"
+      :style="{ textAlign: isHeaderCentered ? 'center' : 'left' }"
+      style="margin-bottom: 7px; padding-bottom: 5px; border-bottom: 0 solid #e5e7eb"
     >
       <h1
         :style="{
@@ -68,7 +74,10 @@
       >
         {{ cvData.personal.jobTitle || 'Job Title' }}
       </p>
-      <div style="display: flex; flex-wrap: wrap; gap: 0; font-size: 10px; color: #4b5563">
+      <div
+        :style="{ justifyContent: isHeaderCentered ? 'center' : 'flex-start' }"
+        style="display: flex; flex-wrap: wrap; gap: 0; font-size: 10px; color: #4b5563"
+      >
         <span v-if="cvData.personal.email">{{ cvData.personal.email }}</span>
         <span
           v-if="

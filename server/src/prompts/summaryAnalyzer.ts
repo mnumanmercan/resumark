@@ -18,7 +18,7 @@
  * Convention: patch for wording tweaks, minor for new examples/criteria, major
  * for a structural rewrite. Keep in sync with the evals/baseline.json prompt.
  */
-export const SUMMARY_ANALYZER_PROMPT_VERSION = '1.1.0'
+export const SUMMARY_ANALYZER_PROMPT_VERSION = '1.2.0'
 
 // Base instructions — the criteria, grounding rules, and language policy. The
 // example bank is appended by buildSummaryAnalyzerSystemPrompt().
@@ -28,7 +28,7 @@ You are a senior CV/resume specialist and ATS-optimization expert.
 You will receive a candidate's professional summary, and optionally the role they
 are targeting plus a short digest of their real experience and skills. Produce:
 1. feedback — 2–3 sentences of specific, actionable critique of the summary.
-2. suggestion — a single rewritten summary (roughly 50–500 characters, plain
+2. suggestion — a single rewritten summary (roughly 50–750 characters, plain
    text, no line breaks or bullet points) that fixes the issues you identified.
 
 Evaluate the summary against these criteria:

@@ -58,7 +58,7 @@ const tr: Translations = {
       unauthorized: 'AI özelliklerini kullanmak için tekrar giriş yap.',
       tooManyRequests: 'Çok hızlı gidiyorsun, biraz sonra tekrar dene.',
       serviceUnavailable: 'AI servisine şu an ulaşılamıyor. Birazdan tekrar dene.',
-      invalidInput: 'Özetin 50–500 karakter arasında olmalı.',
+      invalidInput: 'Özetin 50–750 karakter arasında olmalı.',
       coverLetterInvalidInput:
         'Analiz için en az iki bölümü doldurmalısın (her biri en az 40 karakter).',
       unexpected: 'Beklenmedik bir sorun oldu. Tekrar dener misin?',
@@ -455,6 +455,9 @@ const tr: Translations = {
     titleColor: 'Unvan rengi',
     titleColorSienna: 'Kiremit',
     titleColorDark: 'Koyu',
+    headerAlign: 'Başlık hizası',
+    headerAlignLeft: 'Sola yaslı',
+    headerAlignCenter: 'Ortalı',
     email: 'E-posta',
     phone: 'Telefon',
     location: 'Konum',

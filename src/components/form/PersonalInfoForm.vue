@@ -3,6 +3,7 @@
   import { storeToRefs } from 'pinia'
   import { useCVStore } from '@/stores/cvStore'
   import FormField from './FormField.vue'
+  import HeaderAlignToggle from './HeaderAlignToggle.vue'
   import { validateEmail, validatePhone, validateUrl } from '@/services/atsFormatter'
   import { useI18n } from '@/composables/useI18n'
   import { CV_LIMITS } from '@resumark/shared'
@@ -117,64 +118,70 @@
         @blur="validateField('jobTitle')"
       />
 
-      <!-- Job title color -->
-      <div>
-        <p class="mono-eyebrow text-[10.5px] text-muted mb-2">{{ t('forms.titleColor') }}</p>
-        <div class="flex gap-5" role="radiogroup" :aria-label="t('forms.titleColor')">
-          <button
-            type="button"
-            class="flex items-center gap-2"
-            role="radio"
-            :aria-checked="(cvData.personal.jobTitleColor ?? 'accent') === 'accent'"
-            @click="cvData.personal.jobTitleColor = 'accent'"
-          >
-            <span
-              class="w-3.5 h-3.5 rounded-full shrink-0 transition-all"
-              :style="
-                (cvData.personal.jobTitleColor ?? 'accent') === 'accent'
-                  ? { background: '#B8532A', outline: '2px solid #B8532A', outlineOffset: '2px' }
-                  : {
-                      background: '#B8532A',
-                      outline: '1.5px solid rgba(0,0,0,0.12)',
-                      outlineOffset: '2px',
-                    }
-              "
-            />
-            <span
-              class="mono-eyebrow text-[10px] transition-colors"
-              :class="
-                (cvData.personal.jobTitleColor ?? 'accent') === 'accent' ? 'text-ink' : 'text-muted'
-              "
-              >{{ t('forms.titleColorSienna') }}</span
+      <!-- Header appearance: job title color + header alignment -->
+      <div class="flex flex-wrap items-start gap-x-10 gap-y-4">
+        <div>
+          <p class="mono-eyebrow text-[10.5px] text-muted mb-2">{{ t('forms.titleColor') }}</p>
+          <div class="flex gap-5" role="radiogroup" :aria-label="t('forms.titleColor')">
+            <button
+              type="button"
+              class="flex items-center gap-2"
+              role="radio"
+              :aria-checked="(cvData.personal.jobTitleColor ?? 'accent') === 'accent'"
+              @click="cvData.personal.jobTitleColor = 'accent'"
             >
-          </button>
+              <span
+                class="w-3.5 h-3.5 rounded-full shrink-0 transition-all"
+                :style="
+                  (cvData.personal.jobTitleColor ?? 'accent') === 'accent'
+                    ? { background: '#B8532A', outline: '2px solid #B8532A', outlineOffset: '2px' }
+                    : {
+                        background: '#B8532A',
+                        outline: '1.5px solid rgba(0,0,0,0.12)',
+                        outlineOffset: '2px',
+                      }
+                "
+              />
+              <span
+                class="mono-eyebrow text-[10px] transition-colors"
+                :class="
+                  (cvData.personal.jobTitleColor ?? 'accent') === 'accent'
+                    ? 'text-ink'
+                    : 'text-muted'
+                "
+                >{{ t('forms.titleColorSienna') }}</span
+              >
+            </button>
 
-          <button
-            type="button"
-            class="flex items-center gap-2"
-            role="radio"
-            :aria-checked="cvData.personal.jobTitleColor === 'dark'"
-            @click="cvData.personal.jobTitleColor = 'dark'"
-          >
-            <span
-              class="w-3.5 h-3.5 rounded-full shrink-0 transition-all"
-              :style="
-                cvData.personal.jobTitleColor === 'dark'
-                  ? { background: '#111827', outline: '2px solid #111827', outlineOffset: '2px' }
-                  : {
-                      background: '#111827',
-                      outline: '1.5px solid rgba(0,0,0,0.12)',
-                      outlineOffset: '2px',
-                    }
-              "
-            />
-            <span
-              class="mono-eyebrow text-[10px] transition-colors"
-              :class="cvData.personal.jobTitleColor === 'dark' ? 'text-ink' : 'text-muted'"
-              >{{ t('forms.titleColorDark') }}</span
+            <button
+              type="button"
+              class="flex items-center gap-2"
+              role="radio"
+              :aria-checked="cvData.personal.jobTitleColor === 'dark'"
+              @click="cvData.personal.jobTitleColor = 'dark'"
             >
-          </button>
+              <span
+                class="w-3.5 h-3.5 rounded-full shrink-0 transition-all"
+                :style="
+                  cvData.personal.jobTitleColor === 'dark'
+                    ? { background: '#111827', outline: '2px solid #111827', outlineOffset: '2px' }
+                    : {
+                        background: '#111827',
+                        outline: '1.5px solid rgba(0,0,0,0.12)',
+                        outlineOffset: '2px',
+                      }
+                "
+              />
+              <span
+                class="mono-eyebrow text-[10px] transition-colors"
+                :class="cvData.personal.jobTitleColor === 'dark' ? 'text-ink' : 'text-muted'"
+                >{{ t('forms.titleColorDark') }}</span
+              >
+            </button>
+          </div>
         </div>
+
+        <HeaderAlignToggle v-model="cvData.personal.headerAlign" />
       </div>
     </div>
 

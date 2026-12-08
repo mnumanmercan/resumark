@@ -58,7 +58,7 @@ const en: Translations = {
       unauthorized: 'Please log in again to use AI features.',
       tooManyRequests: 'Too many requests. Please wait a moment before trying again.',
       serviceUnavailable: 'AI service is currently unavailable. Please try again later.',
-      invalidInput: 'Summary is too short or too long. Please write between 50–500 characters.',
+      invalidInput: 'Summary is too short or too long. Please write between 50–750 characters.',
       coverLetterInvalidInput:
         'Fill at least two letter sections (40+ characters each) before analyzing.',
       unexpected: 'An unexpected error occurred. Please try again.',
@@ -455,6 +455,9 @@ const en: Translations = {
     titleColor: 'Title color',
     titleColorSienna: 'Sienna',
     titleColorDark: 'Dark',
+    headerAlign: 'Header alignment',
+    headerAlignLeft: 'Left',
+    headerAlignCenter: 'Centered',
     email: 'Email',
     phone: 'Phone',
     location: 'Location',

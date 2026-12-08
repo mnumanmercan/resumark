@@ -2,6 +2,11 @@ export interface PersonalInfo {
   fullName: string
   jobTitle: string
   jobTitleColor?: 'accent' | 'dark'
+  /**
+   * Horizontal alignment of the header block (name, job title, contact row).
+   * Absent means 'left' — the layout every template had before the option.
+   */
+  headerAlign?: 'left' | 'center'
   email: string
   phone: string
   location: string
@@ -134,7 +139,7 @@ export const LANGUAGE_PROFICIENCY_LEVELS: readonly string[] = [
   'Basic',
 ] as const
 
-export const CURRENT_VERSION = '1.5.0'
+export const CURRENT_VERSION = '1.6.0'
 export const DEFAULT_TEMPLATE_ID = 'classic'
 
 /**
@@ -170,6 +175,8 @@ export function migrateCVData(stored: CVData): CVData {
   stored.personal.linkedinLabel ??= ''
   stored.personal.githubLabel ??= ''
   stored.personal.websiteLabel ??= ''
+  // v1.5.0 → v1.6.0: introduce header alignment. 'left' keeps the previous layout.
+  stored.personal.headerAlign ??= 'left'
   // Stamp with current version so future migrations can gate on it.
   stored.meta.version = CURRENT_VERSION
   return stored
@@ -182,6 +189,7 @@ export function createEmptyCVData(): CVData {
       fullName: '',
       jobTitle: '',
       jobTitleColor: 'accent',
+      headerAlign: 'left',
       email: '',
       phone: '',
       location: '',
