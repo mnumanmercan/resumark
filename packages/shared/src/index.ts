@@ -25,6 +25,7 @@ export { CoverLetterDataSchema, UpsertCoverLetterSchema } from './schemas/coverL
 export {
   RegisterSchema,
   LoginSchema,
+  GoogleAuthSchema,
   ForgotPasswordSchema,
   ResetPasswordSchema,
   VerifyEmailSchema,

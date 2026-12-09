@@ -93,7 +93,8 @@ Then run `npm run build:shared` so the server picks up the new schema. Zod's `z.
 - **Access token**: in-memory only (`_accessToken` in `apiClient.ts`), never localStorage
 - **Refresh token**: HttpOnly cookie, hashed in the `Token` table, checked against a Redis blacklist (`bl:{jti}`)
 - `authenticate` middleware is strict (401 if absent); `authenticateOptional` never blocks
-- On persistent 401s, `apiClient` dispatches `resumark:session-expired` — the router listener calls `userStore.clearLocalSession()` (not `logout()`) to avoid a second failing API call
+- On persistent 401s, `apiClient` dispatches `resumark:session-expired` — the router listener calls `userStore.clearLocalSession()` (not `logout()`) to avoid a second failing API call. `/auth/login` and `/auth/google` are exempt: their 401 means bad credentials, not an expired session
+- **Sign in with Google**: Google Identity Services gives the browser an ID token; `POST /auth/google` verifies it (`google-auth-library`, audience = `GOOGLE_CLIENT_ID`) and finds the user by `User.googleId`, else links by verified email, else creates one. It issues the same tokens as password login. `User.passwordHash` is nullable for Google-only accounts (forgot-password adds one). Linking an *unverified* account clears its password and revokes its tokens (pre-registration takeover guard)
 
 ### CV schema versioning
 `CURRENT_VERSION = '1.6.0'` in `src/types/cv.types.ts`. `migrateCVData()` runs on every `loadFromStorage()`. Add a new `case` for each version bump; cases fall through to fill all migration steps.
@@ -146,6 +147,7 @@ Optional (features degrade gracefully if absent):
 - `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` — token blacklisting; falls back to in-process MemoryStore
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_PRO_*` — billing returns 503 without them
 - `RESEND_API_KEY` — email (password reset, verify) returns 503 without it
+- `GOOGLE_CLIENT_ID` — Sign in with Google (OAuth client ID, not a secret). The frontend reads it from `GET /auth/google/config`, so there is no `VITE_` copy; without it the Google button is hidden and `POST /auth/google` returns 503
 
 `env.ts` validates all vars at startup via Zod and calls `process.exit(1)` on failure.
 

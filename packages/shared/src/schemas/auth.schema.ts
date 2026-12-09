@@ -15,6 +15,15 @@ export const LoginSchema = z.object({
   rememberMe: z.boolean().optional(),
 })
 
+// Sign in with Google. `credential` is the ID token (a signed JWT) that
+// Google Identity Services hands the browser; the server verifies it.
+// Real tokens are ~1-1.5 KB; the cap only rejects junk early.
+export const GoogleAuthSchema = z.object({
+  credential: z.string().min(1).max(4096),
+  // Same meaning as on LoginSchema: 30-day refresh cookie instead of 7.
+  rememberMe: z.boolean().optional(),
+})
+
 export const ForgotPasswordSchema = z.object({
   email: z.string().email().max(254).toLowerCase(),
 })

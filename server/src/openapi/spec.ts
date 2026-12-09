@@ -11,6 +11,7 @@ extendZodWithOpenApi(z)
 import {
   RegisterSchema,
   LoginSchema,
+  GoogleAuthSchema,
   AnalyzeSummarySchema,
   AnalyzeSummaryResponseSchema,
   SubmitFeedbackSchema,
@@ -37,6 +38,7 @@ const ErrorSchema = registry.register(
 
 registry.register('Register', RegisterSchema)
 registry.register('Login', LoginSchema)
+registry.register('GoogleAuth', GoogleAuthSchema)
 registry.register('AnalyzeSummaryRequest', AnalyzeSummarySchema)
 registry.register('AnalyzeSummaryResponse', AnalyzeSummaryResponseSchema)
 registry.register('SubmitFeedbackRequest', SubmitFeedbackSchema)
@@ -95,6 +97,48 @@ registry.registerPath({
       content: { 'application/json': { schema: ErrorSchema } },
     },
     429: { description: 'Rate-limited', content: { 'application/json': { schema: ErrorSchema } } },
+  },
+})
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/auth/google',
+  description:
+    'Exchange a Google ID token (the `credential` from Google Identity Services) for an access token + refresh cookie. Signs in the linked account, links an existing account with the same verified email, or creates a new one.',
+  tags: ['auth'],
+  request: {
+    body: { content: { 'application/json': { schema: GoogleAuthSchema } } },
+  },
+  responses: {
+    200: {
+      description: 'Signed in to an existing account',
+      content: {
+        'application/json': {
+          schema: z.object({ success: z.literal(true), accessToken: z.string() }),
+        },
+      },
+    },
+    201: {
+      description: 'New account created',
+      content: {
+        'application/json': {
+          schema: z.object({ success: z.literal(true), accessToken: z.string() }),
+        },
+      },
+    },
+    401: {
+      description: 'Invalid or expired Google token, or unverified Google email',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    409: {
+      description: 'The email is linked to a different Google account',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
+    429: { description: 'Rate-limited', content: { 'application/json': { schema: ErrorSchema } } },
+    503: {
+      description: 'GOOGLE_CLIENT_ID not configured',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
   },
 })
 

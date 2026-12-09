@@ -1,10 +1,16 @@
 import { Router } from 'express'
 import { validate } from '../middleware/validate.js'
 import { authenticate } from '../middleware/authenticate.js'
-import { authLimiter, passwordResetLimiter, refreshLimiter } from '../middleware/rateLimiter.js'
+import {
+  apiReadLimiter,
+  authLimiter,
+  passwordResetLimiter,
+  refreshLimiter,
+} from '../middleware/rateLimiter.js'
 import {
   RegisterSchema,
   LoginSchema,
+  GoogleAuthSchema,
   ForgotPasswordSchema,
   ResetPasswordSchema,
   VerifyEmailSchema,
@@ -13,6 +19,8 @@ import {
 import {
   registerHandler,
   loginHandler,
+  googleConfigHandler,
+  googleAuthHandler,
   refreshHandler,
   logoutHandler,
   forgotPasswordHandler,
@@ -25,6 +33,8 @@ const router = Router()
 
 router.post('/register', authLimiter, validate(RegisterSchema), registerHandler)
 router.post('/login', authLimiter, validate(LoginSchema), loginHandler)
+router.get('/google/config', apiReadLimiter, googleConfigHandler)
+router.post('/google', authLimiter, validate(GoogleAuthSchema), googleAuthHandler)
 router.post('/refresh', refreshLimiter, refreshHandler)
 router.post('/logout', authenticate, logoutHandler)
 router.post(
