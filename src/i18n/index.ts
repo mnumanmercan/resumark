@@ -304,8 +304,6 @@ export interface Translations {
       rememberMe: string
       signIn: string
       signingIn: string
-      orContinueWith: string
-      google: string
       footnote: string
       showPassword: string
       hidePassword: string
@@ -350,8 +348,6 @@ export interface Translations {
       privacyLink: string
       create: string
       creating: string
-      orContinueWith: string
-      google: string
       footnote: string
       showPassword: string
       hidePassword: string
@@ -360,6 +356,16 @@ export interface Translations {
       errorPasswordMismatch: string
       errorTerms: string
       errorRegistrationFailed: string
+    }
+    /** "Sign in with Google" — shared by the login and register pages. */
+    google: {
+      divider: string
+      signingIn: string
+      consent: string
+      errorGeneric: string
+      errorUnverified: string
+      errorMismatch: string
+      errorRateLimited: string
     }
   }
 

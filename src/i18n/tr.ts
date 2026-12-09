@@ -341,8 +341,6 @@ const tr: Translations = {
       rememberMe: 'Beni 30 gün hatırla',
       signIn: 'Giriş yap',
       signingIn: 'Giriliyor…',
-      orContinueWith: 'veya',
-      google: 'Google ile devam et',
       footnote: 'Hep ücretsiz · Hesapsız da çalışır',
       showPassword: 'Şifreyi göster',
       hidePassword: 'Şifreyi gizle',
@@ -388,8 +386,6 @@ const tr: Translations = {
       privacyLink: 'Gizlilik Politikası',
       create: 'Ücretsiz hesap aç',
       creating: 'Açılıyor…',
-      orContinueWith: 'veya',
-      google: 'Google ile devam et',
       footnote: 'Kredi kartı yok · İstediğin an iptal · Verilerin senin',
       showPassword: 'Şifreyi göster',
       hidePassword: 'Şifreyi gizle',
@@ -398,6 +394,18 @@ const tr: Translations = {
       errorPasswordMismatch: 'Şifreler aynı değil.',
       errorTerms: 'Önce koşulları kabul etmen lazım.',
       errorRegistrationFailed: 'Kayıt olunamadı. Tekrar dene.',
+    },
+    google: {
+      divider: 'veya',
+      signingIn: 'Google ile giriş yapılıyor…',
+      consent:
+        "Google ile devam edersen Hizmet Koşulları'nı ve Gizlilik Politikası'nı kabul etmiş olursun.",
+      errorGeneric: 'Google ile giriş yapılamadı. Tekrar dene.',
+      errorUnverified:
+        'Google hesabındaki e-posta henüz doğrulanmamış. Önce Google tarafında doğrula, sonra tekrar dene.',
+      errorMismatch:
+        'Bu e-posta başka bir Google hesabına bağlı. O hesapla ya da şifrenle giriş yap.',
+      errorRateLimited: 'Çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar dene.',
     },
   },
 

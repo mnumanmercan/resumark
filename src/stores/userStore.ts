@@ -169,6 +169,35 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
+  // ── Sign in with Google ───────────────────────────────────────────────────
+
+  /**
+   * Exchange the Google ID token (`credential`) from Google Identity Services
+   * for a session. The server signs in, links or creates the account and
+   * answers exactly like /auth/login, so the rest mirrors loginWithCredentials.
+   */
+  async function loginWithGoogle(credential: string, rememberMe = false): Promise<void> {
+    isAuthenticating.value = true
+    authError.value = null
+    try {
+      const payload: { credential: string; rememberMe?: boolean } = { credential }
+      if (rememberMe) payload.rememberMe = true
+
+      const data = await apiClient.post<{ accessToken: string; user: MeResponse }>(
+        '/auth/google',
+        payload,
+      )
+      setAccessToken(data.accessToken)
+      _applyUser(data.user)
+      _reloadActiveCV()
+    } catch (err) {
+      authError.value = err instanceof Error ? err.message : 'Google sign-in failed.'
+      throw err
+    } finally {
+      isAuthenticating.value = false
+    }
+  }
+
   // ── Restore session on page load (silent, non-blocking) ──────────────────
 
   function restoreSession(): Promise<void> {
@@ -297,6 +326,7 @@ export const useUserStore = defineStore('user', () => {
     canUseExtraTemplates,
     register,
     loginWithCredentials,
+    loginWithGoogle,
     logout,
     clearLocalSession,
     restoreSession,

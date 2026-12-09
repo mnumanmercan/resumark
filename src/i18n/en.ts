@@ -341,8 +341,6 @@ const en: Translations = {
       rememberMe: 'Remember me for 30 days',
       signIn: 'Sign in',
       signingIn: 'Signing in…',
-      orContinueWith: 'or continue with',
-      google: 'Continue with Google',
       footnote: 'Free forever · No sign-up required for the builder',
       showPassword: 'Show password',
       hidePassword: 'Hide password',
@@ -388,8 +386,6 @@ const en: Translations = {
       privacyLink: 'Privacy Policy',
       create: 'Create free account',
       creating: 'Creating account…',
-      orContinueWith: 'or continue with',
-      google: 'Continue with Google',
       footnote: 'No credit card · Cancel anytime · Your data stays yours',
       showPassword: 'Show password',
       hidePassword: 'Hide password',
@@ -398,6 +394,17 @@ const en: Translations = {
       errorPasswordMismatch: 'Passwords do not match.',
       errorTerms: 'You must agree to the Terms of Service.',
       errorRegistrationFailed: 'Registration failed. Please try again.',
+    },
+    google: {
+      divider: 'or continue with',
+      signingIn: 'Signing you in with Google…',
+      consent: 'By continuing with Google, you accept the Terms of Service and Privacy Policy.',
+      errorGeneric: "Google sign-in didn't go through. Please try again.",
+      errorUnverified:
+        "Your Google account's email isn't verified yet. Verify it with Google, then try again.",
+      errorMismatch:
+        'This email is linked to a different Google account. Sign in with that account or with your password.',
+      errorRateLimited: 'Too many attempts. Wait a few minutes and try again.',
     },
   },
 
