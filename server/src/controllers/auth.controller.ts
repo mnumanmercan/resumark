@@ -7,6 +7,8 @@ import { toPrismaJson } from '../utils/jsonb.js'
 import {
   register,
   login,
+  loginWithGoogle,
+  getGoogleClientId,
   refreshTokens,
   revokeRefreshToken,
   createPasswordResetToken,
@@ -74,6 +76,40 @@ export const loginHandler = asyncHandler(async (req: Request, res: Response) => 
   // the browser doesn't forget the token while the DB row is still valid.
   res.cookie(REFRESH_COOKIE_NAME, refreshTokenRaw, buildCookieOptions(remember))
   res.json({
+    success: true,
+    accessToken,
+    user: buildUserResponse(user),
+  })
+})
+
+// GET /auth/google/config
+// The OAuth client ID is public (it ends up in the page anyway). Serving it
+// from here keeps GOOGLE_CLIENT_ID in one place — server/.env — and lets the
+// frontend hide the Google button when the server has none configured.
+export const googleConfigHandler = asyncHandler(async (_req: Request, res: Response) => {
+  res.json({ success: true, data: { clientId: getGoogleClientId() } })
+})
+
+// POST /auth/google
+// Same response shape and cookie as /auth/login, so the frontend's session
+// handling (refresh, logout, expiry) needs no Google-specific branch.
+export const googleAuthHandler = asyncHandler(async (req: Request, res: Response) => {
+  const { credential, rememberMe } = req.body as { credential: string; rememberMe?: boolean }
+  const remember = rememberMe === true
+
+  let result: Awaited<ReturnType<typeof loginWithGoogle>>
+  try {
+    result = await loginWithGoogle(credential, remember)
+  } catch (err: unknown) {
+    const e = err as { statusCode?: number; code?: string; message: string }
+    throw new AppError(e.message, e.statusCode ?? 500, e.code)
+  }
+
+  const { user, accessToken, refreshTokenRaw, isNewUser } = result
+  if (isNewUser) req.log.info({ userId: user.id }, 'user registered with Google')
+
+  res.cookie(REFRESH_COOKIE_NAME, refreshTokenRaw, buildCookieOptions(remember))
+  res.status(isNewUser ? 201 : 200).json({
     success: true,
     accessToken,
     user: buildUserResponse(user),

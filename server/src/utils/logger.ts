@@ -22,6 +22,9 @@ export const logger = pino({
       '*.refreshToken',
       '*.refreshTokenRaw',
       '*.verifyTokenRaw',
+      // Google ID token from Sign in with Google (POST /auth/google body)
+      '*.credential',
+      '*.idToken',
     ],
     remove: true,
   },

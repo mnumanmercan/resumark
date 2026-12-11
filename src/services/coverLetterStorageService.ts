@@ -6,7 +6,9 @@ export interface CoverLetterStorageService {
   clear(): Promise<void>
 }
 
-const STORAGE_KEY = 'cover_letter_data'
+// Exported so the sign-in flow can hand a guest's letter to the cloud account.
+export const COVER_LETTER_STORAGE_KEY = 'cover_letter_data'
+const STORAGE_KEY = COVER_LETTER_STORAGE_KEY
 
 class LocalCoverLetterStorageService implements CoverLetterStorageService {
   private isAvailable(): boolean {

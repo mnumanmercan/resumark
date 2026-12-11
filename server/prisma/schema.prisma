@@ -52,7 +52,12 @@ model User {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email         String   @unique @db.Citext // case-insensitive via citext extension
   name          String
-  passwordHash  String
+  // Null for accounts created through "Sign in with Google" that never set a
+  // password. Password login rejects these; forgot-password lets them add one.
+  passwordHash  String?
+  // Google's stable account id (the ID token's `sub` claim). Set when the user
+  // signs in with Google; the email can change on Google's side, `sub` never does.
+  googleId      String?  @unique
   emailVerified Boolean  @default(false)
   avatarUrl     String? // profile photo (Pro only — Phase 3: R2/S3 URL)
   plan          Plan     @default(FREE)

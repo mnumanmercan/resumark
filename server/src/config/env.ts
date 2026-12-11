@@ -35,6 +35,13 @@ const EnvSchema = z.object({
   // Anthropic API key (get yours at https://console.anthropic.com/)
   ANTHROPIC_API_KEY: opt(z.string().min(1)),
 
+  // Google OAuth client ID (Google Cloud Console → Credentials → OAuth 2.0
+  // Client ID, type "Web application"). Used to check that a Google ID token
+  // was issued for this app. Not a secret: the frontend fetches it from
+  // GET /auth/google/config. When absent, "Sign in with Google" is hidden and
+  // POST /auth/google returns 503.
+  GOOGLE_CLIENT_ID: opt(z.string().min(1)),
+
   // Security
   BCRYPT_ROUNDS: z.coerce.number().default(12),
 

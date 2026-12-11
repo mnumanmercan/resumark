@@ -43,7 +43,9 @@ export interface StorageService {
 }
 
 // ─── LocalStorage implementation ────────────────────────────────────────────
-const STORAGE_KEY = 'cv_generate_data'
+// Exported so the sign-in flow can hand a guest's CV to the cloud account.
+export const CV_STORAGE_KEY = 'cv_generate_data'
+const STORAGE_KEY = CV_STORAGE_KEY
 
 class LocalStorageService implements StorageService {
   private isAvailable(): boolean {

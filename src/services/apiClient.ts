@@ -117,11 +117,17 @@ async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
   // if the server 401s the logout (stale/revoked token) we should treat it as
   // "already logged out", NOT chase a refresh and dispatch session-expired —
   // the listener re-enters logout and creates an infinite dispatch loop.
+  // /auth/login and /auth/google are excluded because they START a session:
+  // their 401 means "wrong credentials" or "Google token rejected", not an
+  // expired session, so the server's message must reach the form (instead of
+  // "Session expired") and the user must stay on the page they're on.
   if (
     res.status === 401 &&
     !init._retried &&
     !path.endsWith('/auth/refresh') &&
-    !path.endsWith('/auth/logout')
+    !path.endsWith('/auth/logout') &&
+    !path.endsWith('/auth/login') &&
+    !path.endsWith('/auth/google')
   ) {
     const refreshed = await tryRefresh()
     if (!refreshed) {
